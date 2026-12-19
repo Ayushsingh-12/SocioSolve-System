@@ -90,7 +90,7 @@ export default function LoginPage({ onAuthenticated, initialError }) {
           : isResetting
             ? { token: resetToken, password }
             : { email, password };
-      const response = await fetch(${API_BASE_URL}/api/auth/${endpoint}, {
+      const response = await fetch(${API_BASE_URL}/api/auth/${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
