@@ -1,5 +1,10 @@
 const mysql = require('mysql2/promise');
-const sqlite3 = require('sqlite3').verbose();
+let sqlite3=null;
+try{
+  sqlite3 =require('sqlite3').verbose();
+} catch(err){
+  console.warn('SQLite unavaible, using MYSQL only:',err.massage);
+}
 const path = require('path');
 const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '.env') });

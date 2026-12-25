@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import GisMap from './components/GisMap';
 import LoginPage from './LoginPage';
-
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 function Dashboard({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [problems, setProblems] = useState([]);
@@ -72,21 +72,27 @@ function Dashboard({ user, onLogout }) {
     try {
       setLoading(true);
       const [probRes, alertRes, statsRes, dbRes] = await Promise.all([
-        fetch('/api/problems'),
-        fetch('/api/alerts'),
-        fetch('/api/stats'),
-        fetch('/api/stats/db-status')
+        fetch(`${API_BASE_URL}/api/problems`),
+        fetch(`${API_BASE_URL}/api/alerts`),
+        fetch(`${API_BASE_URL}/api/stats`),
+        fetch(`${API_BASE_URL}/api/stats/db-status`)
       ]);
 
-      const probData = await probRes.json();
-      const alertData = await alertRes.json();
-      const statsData = await statsRes.json();
-      const dbData = await dbRes.json();
+    const parseJson = async (res) => {
+    const text = await res.text();
+    return text ? JSON.parse(text) : {};
+    };
+    const [probData, alertData, statsData, dbData] = await Promise.all([
+      parseJson(probRes),
+      parseJson(alertRes),
+      parseJson(statsRes),
+      parseJson(dbRes)
+    ]);
 
-      if (probData.success) setProblems(probData.data);
-      if (alertData.success) setAlerts(alertData.data);
-      if (statsData.success) setStats(statsData.stats);
-      if (dbData.success) setDbStatus(dbData.status);
+    if (probData.success) setProblems(probData.data);
+    if (alertData.success) setAlerts(alertData.data);
+    if (statsData.success) setStats(statsData.stats);
+    if (dbData.success) setDbStatus(dbData.status);
     } catch (err) {
       console.error('Failed to connect to backend API:', err);
     } finally {
@@ -146,12 +152,16 @@ function Dashboard({ user, onLogout }) {
     setSubmitSuccess(false);
 
     try {
-      const res = await fetch('/api/problems', {
+      const res = await fetch(`${API_BASE_URL}/api/problems`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
-      const data = await res.json();
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : {};
+      if(!res.ok){
+        throw new Error(data.message || `server error: ${res.status}`);
+      }
       if (data.success) {
         setSubmitSuccess(true);
         setFormData({
@@ -179,8 +189,9 @@ function Dashboard({ user, onLogout }) {
   const handleUpvote = async (id, e) => {
     e.stopPropagation();
     try {
-      const res = await fetch(`/api/problems/${id}/upvote`, { method: 'POST' });
-      const data = await res.json();
+      const res = await fetch(`${API_BASE_URL}/api/problems/${id}/upvote`, { method: 'POST' });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : {};
       if (data.success) {
         setProblems(prev => prev.map(p => p.id === id ? { ...p, upvotes: p.upvotes + 1 } : p));
       }
@@ -195,7 +206,7 @@ function Dashboard({ user, onLogout }) {
     if (!proposalModal) return;
 
     try {
-      const res = await fetch('/api/solutions', {
+      const res = await fetch(`${API_BASE_URL}/api/solutions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -203,7 +214,11 @@ function Dashboard({ user, onLogout }) {
           ...proposalData
         })
       });
-      const data = await res.json();
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : {};
+      if(!res.ok){
+        throw new Error(data.message || `server error: ${res.status}`);
+      }
       if (data.success) {
         alert('Solution proposal submitted successfully! Problem moved to Matched state.');
         setProposalModal(null);
@@ -225,7 +240,7 @@ function Dashboard({ user, onLogout }) {
   // Simulate Hazard Event
   const handleSimulateHazard = async () => {
     try {
-      const res = await fetch('/api/alerts/simulate', {
+      const res = await fetch(`${API_BASE_URL}/api/alerts/simulate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -238,7 +253,8 @@ function Dashboard({ user, onLogout }) {
           description: 'Excessive rainwater flow detected. S3 alert triggered to redirect municipal pumps and caution citizens.'
         })
       });
-      const data = await res.json();
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : {};
       if (data.success) {
         alert('Hazard simulation alert broadcasted! Check GIS Map.');
         loadData();
